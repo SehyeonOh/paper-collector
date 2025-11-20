@@ -60,12 +60,7 @@ def filter_papers(conference: str, year: int, keywords: Dict, session_dir: str =
         print(f"Error: {papers_dir} does not exist", file=sys.stderr)
         sys.exit(1)
 
-    # Note about papers without abstracts
-    if papers_wo_abstract_dir.exists():
-        wo_abstract_count = len(list(papers_wo_abstract_dir.glob('*.json')))
-        print(f"Note: Skipping {wo_abstract_count} papers without abstracts (in papers_wo_abstract/)", file=sys.stderr)
-
-    # Load papers from individual files (only those with abstracts)
+    # Load papers from individual files (with abstracts)
     papers = []
     paper_files = {}  # Store file paths for later copying
     for paper_file in sorted(papers_dir.glob('*.json')):
@@ -74,12 +69,25 @@ def filter_papers(conference: str, year: int, keywords: Dict, session_dir: str =
             papers.append(paper)
             paper_files[paper['title']] = paper_file
 
-    print(f"Loaded {len(papers)} papers from {papers_dir}/", file=sys.stderr)
+    print(f"Loaded {len(papers)} papers WITH abstracts from {papers_dir}/", file=sys.stderr)
+
+    # Load papers without abstracts (title-only analysis)
+    papers_title_only = []
+    if papers_wo_abstract_dir.exists():
+        for paper_file in sorted(papers_wo_abstract_dir.glob('*.json')):
+            with open(paper_file, 'r') as f:
+                paper = json.load(f)
+                papers_title_only.append(paper)
+                paper_files[paper['title']] = paper_file
+
+        print(f"Loaded {len(papers_title_only)} papers WITHOUT abstracts (title-only analysis) from {papers_wo_abstract_dir}/", file=sys.stderr)
 
     # Categorize papers
     highly_relevant = []
     moderately_relevant = []
+    title_only_matches = []
 
+    # Process papers with abstracts
     for paper in papers:
         title = paper.get('title', '')
         abstract = paper.get('abstract', '')
@@ -115,10 +123,34 @@ def filter_papers(conference: str, year: int, keywords: Dict, session_dir: str =
             else:
                 moderately_relevant.append(paper_info)
 
+    # Process papers without abstracts (title-only)
+    for paper in papers_title_only:
+        title = paper.get('title', '')
+        matched = calculate_relevance(title, '', keywords)  # Empty abstract
+
+        if matched:
+            # Get unique keyword categories matched
+            categories_matched = list(set([cat for cat, _, _ in matched]))
+
+            paper_info = {
+                'title': title,
+                'authors': paper.get('authors', []),
+                'url': paper.get('url', ''),
+                'doi': paper.get('doi', ''),
+                'abstract': None,
+                'matched_keywords': categories_matched,
+                'matched_terms': matched
+            }
+
+            # All title-only matches go to a separate category
+            title_only_matches.append(paper_info)
+
     # Print results
-    print(f"Total papers analyzed: {len(papers)}")
+    print(f"Total papers WITH abstracts analyzed: {len(papers)}")
+    print(f"Total papers WITHOUT abstracts (title-only): {len(papers_title_only)}")
     print(f"Highly relevant: {len(highly_relevant)}")
     print(f"Moderately relevant: {len(moderately_relevant)}")
+    print(f"Title-only matches: {len(title_only_matches)}")
     print("\n" + "="*80 + "\n")
 
     print("HIGHLY RELEVANT PAPERS:")
@@ -154,6 +186,20 @@ def filter_papers(conference: str, year: int, keywords: Dict, session_dir: str =
         all_terms = title_terms + abstract_terms
         print(f"   Matched terms: {', '.join(all_terms)}")
 
+    print("\n" + "="*80 + "\n")
+    print("TITLE-ONLY MATCHES (papers without abstracts):")
+    print("="*80)
+    for i, paper in enumerate(title_only_matches, 1):
+        print(f"\n{i}. {paper['title']}")
+        print(f"   Authors: {', '.join(paper['authors'][:5])}{' et al.' if len(paper['authors']) > 5 else ''}")
+        print(f"   URL: {paper['url']}")
+        print(f"   Matched categories: {', '.join(paper['matched_keywords'])}")
+
+        # Show matched terms (title only)
+        title_terms = [f"{term} (title)" for _, term, loc in paper['matched_terms'] if loc == 'title']
+        print(f"   Matched terms: {', '.join(title_terms)}")
+        print(f"   Note: No abstract available - matched based on title only")
+
     # Create filtered_papers directory and copy relevant papers
     filtered_dir = session_path / "filtered_papers"
     filtered_dir.mkdir(exist_ok=True)
@@ -174,15 +220,24 @@ def filter_papers(conference: str, year: int, keywords: Dict, session_dir: str =
             dst = filtered_dir / src.name
             shutil.copy2(src, dst)
 
-    print(f"Copied {len(highly_relevant) + len(moderately_relevant)} papers to {filtered_dir}/", file=sys.stderr)
+    # Copy title-only matches
+    for paper in title_only_matches:
+        if paper['title'] in paper_files:
+            src = paper_files[paper['title']]
+            dst = filtered_dir / src.name
+            shutil.copy2(src, dst)
+
+    print(f"Copied {len(highly_relevant) + len(moderately_relevant) + len(title_only_matches)} papers to {filtered_dir}/", file=sys.stderr)
 
     # Save filtered results
     filtered_results = {
         'conference': f'{conference.upper()} {year}',
         'keywords_searched': list(keywords.keys()),
-        'total_papers': len(papers),
+        'total_papers_with_abstracts': len(papers),
+        'total_papers_without_abstracts': len(papers_title_only),
         'highly_relevant': highly_relevant,
-        'moderately_relevant': moderately_relevant
+        'moderately_relevant': moderately_relevant,
+        'title_only_matches': title_only_matches
     }
 
     # Save to session directory

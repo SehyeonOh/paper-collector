@@ -6,10 +6,11 @@
 
 - 📚 **자동 논문 수집**: DBLP 및 USENIX 웹사이트에서 학회 논문 자동 수집
 - 📝 **초록 자동 수집**: Semantic Scholar, arXiv, Crossref, USENIX를 통한 초록 자동 획득
-- 🔍 **키워드 필터링**: 제목과 초록 기반 키워드 매칭 및 관련성 분석
+- 🔍 **스마트 필터링**: 제목과 초록 기반 키워드 매칭 + 초록 없는 논문도 제목으로 분석
 - 📊 **양/영문 리포트**: 영문 분석 리포트 및 한글 번역본 자동 생성
 - 💾 **개별 파일 저장**: 각 논문을 JSON 파일로 저장하여 재사용 가능
 - ⚡ **병렬 처리**: 멀티스레드를 통한 빠른 초록 수집
+- 🎯 **높은 커버리지**: 초록이 없는 논문도 제목 기반으로 분석하여 누락 최소화
 
 ## 사용 방법
 
@@ -146,9 +147,11 @@ python3 filter_papers.py vldb 2023 "transaction" --session vldb_2023/20251119_03
 
 **출력**:
 ```
-Total papers analyzed: 457
-Highly relevant: 8
-Moderately relevant: 42
+Total papers WITH abstracts analyzed: 50
+Total papers WITHOUT abstracts (title-only): 101
+Highly relevant: 2
+Moderately relevant: 9
+Title-only matches: 5
 
 ================================================================================
 HIGHLY RELEVANT PAPERS:
@@ -163,6 +166,16 @@ HIGHLY RELEVANT PAPERS:
    Authors: Zu-Ming Jiang, Si Liu, ...
    Matched categories: graph index
    Matched terms: graph (title)
+
+================================================================================
+TITLE-ONLY MATCHES (papers without abstracts):
+================================================================================
+
+1. Temporal Graph Generative Models: An empirical study.
+   Authors: Houssem Eddine Souid, Lucas Ody, ...
+   Matched categories: graph index
+   Matched terms: graph (title)
+   Note: No abstract available - matched based on title only
 
 ...
 ```
@@ -252,10 +265,22 @@ vector database systems...
 
 ## 고급 기능
 
-### 초록이 없는 논문 분리
+### 초록이 없는 논문 처리
 
-- `papers/` - 초록이 있는 논문
-- `papers_wo_abstract/` - 초록이 없는 논문 (워크샵, 에디토리얼 등)
+필터링 스크립트는 초록이 없는 논문도 자동으로 분석합니다:
+
+- `papers/` - 초록이 있는 논문 → 제목 + 초록으로 분석
+- `papers_wo_abstract/` - 초록이 없는 논문 → **제목만으로 분석**
+
+**제목 기반 분석의 장점**:
+- 초록 커버리지가 낮은 학회에서도 높은 탐지율
+- 워크샵 논문, 에디토리얼 등 초록이 없는 논문도 누락하지 않음
+- EuroSys 2024 예시: 33% 초록 커버리지 → 제목 분석으로 5개 추가 논문 발견
+
+**제목 매칭의 신뢰도**:
+- 제목에 명확한 키워드가 있는 경우 (예: "Graph Neural Networks") → 높은 신뢰도
+- 제목이 모호한 경우 → 낮은 신뢰도, 수동 확인 권장
+- 초록이 있는 논문보다 우선순위가 낮게 분류됨
 
 ### 세션 기반 구조
 
@@ -322,6 +347,11 @@ MIT License
 Developed as a Claude Code skill for academic paper research.
 
 ## 변경 이력
+
+### v1.2 (2024-11-20)
+- **제목 기반 분석**: 초록이 없는 논문도 제목만으로 분석하여 누락 최소화
+- 필터링 결과에 title-only matches 카테고리 추가
+- 낮은 초록 커버리지 학회에서도 높은 탐지율 달성
 
 ### v1.1 (2024-11-20)
 - USENIX 학회 직접 수집 기능 추가
