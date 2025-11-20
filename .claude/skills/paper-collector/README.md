@@ -52,6 +52,7 @@ pip install requests beautifulsoup4
 ### 데이터베이스
 - **SIGMOD** - ACM SIGMOD Conference
 - **VLDB** - Very Large Data Bases
+- **ICDE** - IEEE International Conference on Data Engineering
 
 ### 스토리지 & 시스템 (USENIX)
 - **OSDI** - Operating Systems Design & Implementation
@@ -67,6 +68,13 @@ pip install requests beautifulsoup4
 - **SOSP** - Symposium on Operating Systems Principles (ACM)
 - **EuroSys** - European Conference on Computer Systems
 - **ASPLOS** - Architectural Support for Programming Languages and Operating Systems
+
+### 아키텍처
+- **MICRO** - IEEE/ACM International Symposium on Microarchitecture
+
+### 저널 (Journals)
+- **TOS** - ACM Transactions on Storage
+- **TPDS** - IEEE Transactions on Parallel and Distributed Systems
 
 > **Note**: USENIX 학회(OSDI, FAST, NSDI, ATC)는 USENIX 웹사이트에서 직접 논문과 초록을 가져와 100% 초록 커버리지를 제공합니다.
 

@@ -1,6 +1,6 @@
 ---
 name: paper-collector
-description: Collect papers from academic conferences by year and filter them using keywords. Use when the user wants to find papers from specific conferences (SIGMOD, VLDB, SC, FAST, OSDI, SOSP, etc.) that match certain keywords or topics.
+description: Collect papers from academic conferences by year and filter them using keywords. Use when the user wants to find papers from specific conferences (SIGMOD, VLDB, ICDE, OSDI, FAST, ASPLOS, SC, MICRO, etc.) that match certain keywords or topics.
 allowed-tools:
   - Bash
   - Read
@@ -19,10 +19,12 @@ Use this skill when the user:
 - Needs to filter papers by keywords or research topics
 - Wants a summary of relevant papers
 - Asks for paper recommendations from conferences like:
-  - **Database**: SIGMOD, VLDB
-  - **Storage**: FAST, OSDI, SOSP
+  - **Database**: SIGMOD, VLDB, ICDE
+  - **Storage & Systems (USENIX)**: OSDI, FAST, NSDI, ATC
   - **HPC/Supercomputing**: SC, ISC
-  - **Systems**: NSDI, ATC, EuroSys
+  - **Systems**: SOSP, EuroSys, ASPLOS
+  - **Architecture**: MICRO
+  - **Journals**: TOS, TPDS
 
 ## Workflow
 
@@ -38,6 +40,16 @@ Run the fetch script with `--save-files` to download papers and save them as ind
 ```bash
 python3 .claude/skills/paper-collector/fetch_papers.py <conference> <year> --save-files [--threads 8]
 ```
+
+**USENIX Conferences (OSDI, FAST, NSDI, ATC)**:
+- Fetched directly from USENIX website (not DBLP)
+- **98-100% abstract coverage** (much higher than other conferences)
+- Full text available for most papers
+
+**Other Conferences**:
+- Fetched from DBLP
+- Abstracts retrieved from Semantic Scholar, arXiv, Crossref
+- Typically 11-45% abstract coverage
 
 **Directory Structure Created**:
 ```
@@ -278,17 +290,41 @@ After generating the English report, **translate it to Korean**:
 
 ## Supported Conferences
 
-| Conference | Full Name | Area |
-|------------|-----------|------|
-| SIGMOD | ACM SIGMOD | Database |
-| VLDB | Very Large Data Bases | Database |
-| SC | Supercomputing | HPC |
-| FAST | File and Storage Technologies | Storage |
-| OSDI | Operating Systems Design & Implementation | Systems |
-| SOSP | Symposium on Operating Systems Principles | Systems |
-| NSDI | Networked Systems Design & Implementation | Networking |
-| ATC | USENIX Annual Technical Conference | Systems |
-| EuroSys | European Conference on Computer Systems | Systems |
-| ASPLOS | Architectural Support for Programming Languages and Operating Systems | Architecture/Systems |
+### Database
+| Conference | Full Name | Abstract Coverage |
+|------------|-----------|-------------------|
+| SIGMOD | ACM SIGMOD Conference | ~30-40% |
+| VLDB | Very Large Data Bases | ~30-40% |
+| ICDE | IEEE International Conference on Data Engineering | ~11-20% |
+
+### Storage & Systems (USENIX)
+| Conference | Full Name | Abstract Coverage |
+|------------|-----------|-------------------|
+| OSDI | Operating Systems Design & Implementation | **98-100%** ✅ |
+| FAST | File and Storage Technologies | **98-100%** ✅ |
+| NSDI | Networked Systems Design & Implementation | **98-100%** ✅ |
+| ATC | USENIX Annual Technical Conference | **98-100%** ✅ |
+
+### HPC & Supercomputing
+| Conference | Full Name | Abstract Coverage |
+|------------|-----------|-------------------|
+| SC | Supercomputing Conference | ~27% |
+| ISC | International Supercomputing Conference | ~20-30% |
+
+### Systems & Architecture
+| Conference | Full Name | Abstract Coverage |
+|------------|-----------|-------------------|
+| SOSP | Symposium on Operating Systems Principles (ACM) | ~30-40% |
+| EuroSys | European Conference on Computer Systems | ~33% |
+| ASPLOS | Architectural Support for Programming Languages and OS | ~45% |
+| MICRO | IEEE/ACM International Symposium on Microarchitecture | ~30-40% |
+
+### Journals
+| Journal | Full Name | Abstract Coverage |
+|---------|-----------|-------------------|
+| TOS | ACM Transactions on Storage | ~20-30% |
+| TPDS | IEEE Transactions on Parallel and Distributed Systems | ~20-30% |
+
+**Note**: USENIX conferences (OSDI, FAST, NSDI, ATC) have exceptional abstract coverage because papers are fetched directly from USENIX website, not DBLP.
 
 You can also support other conferences by using their DBLP venue names.
