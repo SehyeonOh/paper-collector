@@ -24,9 +24,10 @@ except ImportError:
     print("Warning: USENIX abstract fetching not available (fetch_usenix_abstracts.py not found)", file=sys.stderr)
 
 
-def fetch_abstract_from_semantic_scholar(title: str, authors: List[str]) -> Optional[str]:
+def fetch_abstract_from_semantic_scholar(title: str, authors: List[str]) -> tuple:
     """
     Fetch abstract from Semantic Scholar API
+    Returns: (abstract, source) where source is 'semantic_scholar' or None
     """
     API_BASE = "https://api.semanticscholar.org/graph/v1/paper/search"
 
@@ -42,29 +43,30 @@ def fetch_abstract_from_semantic_scholar(title: str, authors: List[str]) -> Opti
     try:
         response = requests.get(API_BASE, params=params, timeout=10)
         if response.status_code != 200:
-            return None
+            return (None, None)
 
         data = response.json()
 
         if 'data' not in data or not data['data']:
-            return None
+            return (None, None)
 
         # Find best match by title similarity
         for paper in data['data']:
             if paper.get('title') and paper.get('abstract'):
                 # Simple similarity check
                 if title.lower()[:50] in paper['title'].lower() or paper['title'].lower()[:50] in title.lower():
-                    return paper['abstract']
+                    return (paper['abstract'], 'semantic_scholar')
 
-        return None
+        return (None, None)
 
     except Exception as e:
-        return None
+        return (None, None)
 
 
-def fetch_abstract_from_arxiv(title: str) -> Optional[str]:
+def fetch_abstract_from_arxiv(title: str) -> tuple:
     """
     Fetch abstract from arXiv API
+    Returns: (abstract, source) where source is 'arxiv' or None
     """
     API_BASE = "http://export.arxiv.org/api/query"
 
@@ -80,7 +82,7 @@ def fetch_abstract_from_arxiv(title: str) -> Optional[str]:
     try:
         response = requests.get(API_BASE, params=params, timeout=10)
         if response.status_code != 200:
-            return None
+            return (None, None)
 
         # Parse Atom XML
         root = ET.fromstring(response.content)
@@ -100,20 +102,21 @@ def fetch_abstract_from_arxiv(title: str) -> Optional[str]:
                     # Clean up the abstract
                     abstract = entry_summary.text.strip()
                     abstract = re.sub(r'\s+', ' ', abstract)
-                    return abstract
+                    return (abstract, 'arxiv')
 
-        return None
+        return (None, None)
 
     except Exception as e:
-        return None
+        return (None, None)
 
 
-def fetch_abstract_from_crossref(doi: str) -> Optional[str]:
+def fetch_abstract_from_crossref(doi: str) -> tuple:
     """
     Fetch abstract from Crossref API using DOI
+    Returns: (abstract, source) where source is 'crossref' or None
     """
     if not doi:
-        return None
+        return (None, None)
 
     API_BASE = f"https://api.crossref.org/works/{doi}"
 
@@ -124,7 +127,7 @@ def fetch_abstract_from_crossref(doi: str) -> Optional[str]:
         response = requests.get(API_BASE, headers=headers, timeout=10)
 
         if response.status_code != 200:
-            return None
+            return (None, None)
 
         data = response.json()
 
@@ -132,49 +135,50 @@ def fetch_abstract_from_crossref(doi: str) -> Optional[str]:
             abstract = data['message']['abstract']
             # Remove XML tags if present
             abstract = re.sub(r'<[^>]+>', '', abstract)
-            return abstract.strip()
+            return (abstract.strip(), 'crossref')
 
-        return None
+        return (None, None)
 
     except Exception as e:
-        return None
+        return (None, None)
 
 
-def fetch_abstract(title: str, authors: List[str], doi: Optional[str]) -> Optional[str]:
+def fetch_abstract(title: str, authors: List[str], doi: Optional[str]) -> tuple:
     """
     Try to fetch abstract from multiple sources
     Priority: Semantic Scholar -> arXiv -> Crossref
+    Returns: (abstract, source)
     """
     # Try Semantic Scholar first
-    abstract = fetch_abstract_from_semantic_scholar(title, authors)
+    abstract, source = fetch_abstract_from_semantic_scholar(title, authors)
     if abstract:
-        return abstract
+        return (abstract, source)
 
     time.sleep(0.3)  # Rate limiting
 
     # Try arXiv
-    abstract = fetch_abstract_from_arxiv(title)
+    abstract, source = fetch_abstract_from_arxiv(title)
     if abstract:
-        return abstract
+        return (abstract, source)
 
     time.sleep(0.3)  # Rate limiting
 
     # Try Crossref if DOI is available
     if doi:
-        abstract = fetch_abstract_from_crossref(doi)
+        abstract, source = fetch_abstract_from_crossref(doi)
         if abstract:
-            return abstract
+            return (abstract, source)
 
-    return None
+    return (None, None)
 
 
 def fetch_abstract_for_paper(paper: Dict, index: int) -> tuple:
     """
     Fetch abstract for a single paper (used for parallel execution)
-    Returns: (index, abstract)
+    Returns: (index, abstract, source)
     """
-    abstract = fetch_abstract(paper['title'], paper['authors'], paper['doi'])
-    return (index, abstract)
+    abstract, source = fetch_abstract(paper['title'], paper['authors'], paper['doi'])
+    return (index, abstract, source)
 
 
 def fetch_abstracts_parallel(papers: List[Dict], num_threads: int = 8) -> List[Dict]:
@@ -204,8 +208,9 @@ def fetch_abstracts_parallel(papers: List[Dict], num_threads: int = 8) -> List[D
 
         # Collect results as they complete
         for future in as_completed(future_to_index):
-            index, abstract = future.result()
+            index, abstract, source = future.result()
             papers[index]['abstract'] = abstract
+            papers[index]['abstract_source'] = source
             update_progress()
 
     # Count how many abstracts we got
@@ -288,7 +293,8 @@ def fetch_papers_from_dblp(conference: str, year: int) -> List[Dict]:
                 'venue': venue_text,
                 'url': url_elem.text if url_elem is not None else None,
                 'doi': doi_elem.text if doi_elem is not None else None,
-                'abstract': None  # Will be filled later
+                'abstract': None,  # Will be filled later
+                'abstract_source': None  # Will be filled later
             }
 
             papers.append(paper)
@@ -440,7 +446,8 @@ def main():
                 'venue': conference.upper(),
                 'url': up.get('url'),
                 'doi': None,
-                'abstract': up.get('abstract')
+                'abstract': up.get('abstract'),
+                'abstract_source': 'usenix_website' if up.get('abstract') else None
             }
             papers.append(paper)
 
@@ -463,13 +470,13 @@ def main():
             papers_without_abstracts = fetch_abstracts_parallel(papers_without_abstracts, num_threads)
 
             # Merge back
-            abstract_map = {normalize_title_for_matching(p['title']): p['abstract']
+            abstract_map = {normalize_title_for_matching(p['title']): (p['abstract'], p.get('abstract_source'))
                            for p in papers_without_abstracts if p.get('abstract')}
             for paper in papers:
                 if not paper.get('abstract'):
                     norm_title = normalize_title_for_matching(paper['title'])
                     if norm_title in abstract_map:
-                        paper['abstract'] = abstract_map[norm_title]
+                        paper['abstract'], paper['abstract_source'] = abstract_map[norm_title]
 
     # Final statistics
     final_abstracts = sum(1 for p in papers if p.get('abstract'))
