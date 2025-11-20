@@ -1,0 +1,12 @@
+# Ignore everything
+*
+
+# Except .claude directory
+!.claude/
+!.claude/**
+
+# Except .gitignore itself
+!.gitignore
+
+# Except README
+!README.md
